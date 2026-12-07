@@ -6,42 +6,23 @@ RustJX supports dynamic routes, nested layouts, custom 404 pages, redirects and 
 
 ## Run a first page
 
-With stable Rust and Bun installed, clone this repository as `rustjx`. From its parent directory, create a sibling application.
+With stable Rust and Bun installed, install the RustJX CLI:
 
 ```sh
-cargo new hello-rustjx
+cargo install cargo-rustjx --locked
+```
+
+Create and start an application from any directory:
+
+```sh
+cargo rustjx new hello-rustjx
 cd hello-rustjx
-cargo add rustjx --path ../rustjx
-bun add react@19 react-dom@19
-bun add --dev esbuild
-mkdir -p app
-touch app/style.css
+cargo rustjx dev
 ```
 
-Start the server in `src/main.rs`. The build discovers the application's pages from the `app/` directory.
+Run `cargo rustjx new` without a name for an interactive prompt. Press Enter to use `my-app`. The starter includes `src/main.rs`, `app/page.tsx` and `app/style.css`.
 
-```rust
-fn main() -> std::io::Result<()> {
-    rustjx::app!().serve()
-}
-```
-
-Create `app/page.tsx` for the home page.
-
-```tsx
-export default function Home() {
-  return <h1>Welcome to RustJX</h1>;
-}
-```
-
-From `hello-rustjx`, build the React bundles and start the server.
-
-```sh
-bun ../rustjx/react/build.ts
-cargo run
-```
-
-Open [localhost:3000](http://localhost:3000) to see the heading in the initial HTML. Rebuild the bundles when adding, moving or removing pages or loaders, or after editing TSX or CSS. Cargo embeds the bundles in the executable.
+Open the URL printed by the server (by default [localhost:3000](http://localhost:3000)). Edit `app/page.tsx` to change the home page. Stop and rerun `cargo rustjx dev` to rebuild after edits. This command installs the frontend dependencies with Bun, builds the React bundles using the application's resolved RustJX crate, and starts the Rust server.
 
 ## Listen address
 

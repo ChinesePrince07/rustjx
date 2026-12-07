@@ -87,7 +87,10 @@ async function bundle(name: keyof typeof entries): Promise<string> {
     write: false, bundle: true, minify: true, format: "iife",
     platform: "browser", target: "es2020", jsx: "automatic",
     define: { "process.env.NODE_ENV": JSON.stringify("production") },
-    alias: { "react-dom/server": join(reactDom, "cjs/react-dom-server-legacy.browser.production.js") },
+    alias: {
+      react: dirname(requireApp.resolve("react/package.json")),
+      "react-dom/server": join(reactDom, "cjs/react-dom-server-legacy.browser.production.js"),
+    },
   });
   return result.outputFiles[0].text;
 }
