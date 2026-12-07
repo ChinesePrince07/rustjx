@@ -435,6 +435,7 @@ const PAGE_MEDIA_TYPE: &str = "application/vnd.rustjx.page+json";
 
 /// Extract in an Axum page handler alongside Path, Query or other extractors.
 pub struct Page {
+    extra_head: String,
     locale: String,
     mount: String,
     session_independent: bool,
@@ -457,6 +458,7 @@ impl FromRequestParts<Site> for Page {
             .map(|r| r.0.as_str())
             .unwrap_or("/");
         Ok(Self {
+            extra_head: String::new(),
             locale: parts
                 .extensions
                 .get::<PageLocale>()
@@ -483,6 +485,35 @@ impl Page {
     /// The language selected for this request, including the default on unprefixed pages.
     pub fn locale(&self) -> &str {
         &self.locale
+    }
+
+    /// Add a named meta tag to this page's HTML and client navigation head.
+    pub fn meta_name(mut self, name: &str, content: &str) -> Self {
+        self.extra_head.push_str(&format!(
+            r#"<meta data-rustjx-head name="{}" content="{}">"#,
+            escape(name),
+            escape(content)
+        ));
+        self
+    }
+
+    /// Add a property meta tag, such as an Open Graph property.
+    pub fn meta_property(mut self, property: &str, content: &str) -> Self {
+        self.extra_head.push_str(&format!(
+            r#"<meta data-rustjx-head property="{}" content="{}">"#,
+            escape(property),
+            escape(content)
+        ));
+        self
+    }
+
+    /// Embed structured data as inert JSON. Escape less-than signs for HTML script parsing.
+    pub fn json_ld(mut self, data: &serde_json::Value) -> Self {
+        let json = data.to_string().replace('<', "\\u003c");
+        self.extra_head.push_str(&format!(
+            r#"<script data-rustjx-head type="application/ld+json">{json}</script>"#
+        ));
+        self
     }
 
     /// Declare that this entire representation is the same across sessions.
@@ -545,7 +576,10 @@ impl Page {
         if status == StatusCode::NOT_FOUND {
             resolved.canonical = None;
         }
-        let head = resolved.head(&settings.public_url);
+        let mut head = resolved.head(&settings.public_url);
+        if status.is_success() {
+            head.push_str(&self.extra_head);
+        }
         let lang = escape(&self.locale);
         let bundle = settings.assets.server;
         #[derive(Serialize)]
@@ -700,6 +734,7 @@ mod tests {
 
     fn page(site: &Site) -> Page {
         Page {
+            extra_head: String::new(),
             locale: site.0.lang.clone(),
             mount: String::new(),
             session_independent: false,
@@ -711,6 +746,19 @@ mod tests {
             site: site.clone(),
             route: "/".into(),
         }
+    }
+
+    #[test]
+    fn supplemental_metadata_encodes_text_in_its_html_context() {
+        let markup = page(&site())
+            .meta_name("example", "A & B")
+            .meta_property("example:label", "A < B")
+            .json_ld(&serde_json::json!({"headline": "</script>"}))
+            .extra_head;
+        assert!(markup.contains("A &amp; B"));
+        assert!(markup.contains("A &lt; B"));
+        assert!(markup.contains(r"\u003c/script>"));
+        assert_eq!(markup.matches("</script>").count(), 1);
     }
 
     #[test]
