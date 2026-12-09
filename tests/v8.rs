@@ -150,3 +150,39 @@ async fn a_serializer_panic_leaves_the_worker_available() {
     );
     assert_eq!(get(&pages, "/ok", "text/html").await.0, StatusCode::OK);
 }
+
+#[tokio::test]
+async fn mixed_workers_can_start_while_a_snapshot_worker_serves_requests() {
+    let pages = router(app(BUNDLE).with_v8_snapshot_workers(1).unwrap());
+    let start = std::sync::Arc::new(std::sync::Barrier::new(4));
+    let mut tasks = Vec::new();
+    for snapshot in [true, false, true, false] {
+        let start = start.clone();
+        tasks.push(tokio::task::spawn_blocking(move || {
+            start.wait();
+            let worker = if snapshot {
+                app(BUNDLE).with_v8_snapshot_workers(1)
+            } else {
+                app(BUNDLE).with_v8_workers(1)
+            };
+            router(worker.unwrap())
+        }));
+    }
+    for _ in 0..8 {
+        assert!(
+            get(&pages, "/ok", "text/html")
+                .await
+                .1
+                .contains("<article>1/1</article>")
+        );
+    }
+    for task in tasks {
+        let worker = task.await.unwrap();
+        assert!(
+            get(&worker, "/ok", "text/html")
+                .await
+                .1
+                .contains("<article>1/1</article>")
+        );
+    }
+}

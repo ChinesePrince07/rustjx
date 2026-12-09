@@ -1,7 +1,7 @@
 use std::{
     io,
     panic::{AssertUnwindSafe, catch_unwind},
-    sync::{Arc, Mutex, Once, mpsc},
+    sync::{Arc, Mutex, Once, RwLock, mpsc},
     thread,
 };
 
@@ -80,6 +80,10 @@ pub(crate) struct Runtime {
     isolate: v8::OwnedIsolate,
 }
 
+// V8 serializes and restores startup data in the process-wide default isolate
+// group. A snapshot creator must not overlap another isolate startup.
+static ISOLATE_STARTUP: RwLock<()> = RwLock::new(());
+
 impl Runtime {
     fn initialize_v8() {
         static INIT: Once = Once::new();
@@ -91,7 +95,10 @@ impl Runtime {
 
     pub(crate) fn new(bundle: &str) -> Result<Self, RenderError> {
         Self::initialize_v8();
-        let mut isolate = v8::Isolate::new(Default::default());
+        let mut isolate = {
+            let _startup = ISOLATE_STARTUP.read().unwrap_or_else(|e| e.into_inner());
+            v8::Isolate::new(Default::default())
+        };
         let script = {
             v8::scope!(let scope, &mut isolate);
             let context = v8::Context::new(scope, Default::default());
@@ -124,6 +131,7 @@ impl Runtime {
 
     fn from_snapshot(bundle: &str) -> Result<Self, RenderError> {
         Self::initialize_v8();
+        let _startup = ISOLATE_STARTUP.write().unwrap_or_else(|e| e.into_inner());
         let mut creator = v8::Isolate::snapshot_creator(None, None);
         let initialized = {
             v8::scope!(let scope, &mut creator);
