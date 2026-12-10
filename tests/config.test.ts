@@ -43,3 +43,24 @@ test("listen host and port default independently and accept IPv6", async () => {
     await rm(root, { force: true, recursive: true });
   }
 });
+
+test("the React build accepts the CLI's static HTML settings", async () => {
+  const root = await mkdtemp(join(tmpdir(), "rustjx-config-"));
+  const file = join(root, ".rustjx.config");
+  try {
+    await writeFile(file, [
+      'static_html = false',
+      'static_paths = ["/pricing", "/blog/hello"]',
+      '[i18n]',
+      'default_locale = "pt-BR"',
+      '[server]',
+      'port = 8080',
+    ].join("\n"));
+    expect(await readConfig(root)).toEqual({ address: "127.0.0.1:8080", defaultLocale: "pt-BR", supportedLocales: [] });
+
+    await writeFile(file, 'static_html = false\nstatic_path = ["/pricing"]');
+    await expect(readConfig(root)).rejects.toThrow("unknown setting static_path");
+  } finally {
+    await rm(root, { force: true, recursive: true });
+  }
+});
