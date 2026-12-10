@@ -15,10 +15,16 @@ The Rust server, renderer and revalidation API live in `src/`. The native builde
 
 ### First changes
 
-Run these focused tests from the engine repository root.
+For changes to the default `cargo rustjx build` command, start with the relevant CLI source file.
 
-- To change how the React build reads `.rustjx.config`, edit [`react/config.ts`](react/config.ts) and run `bun test tests/config.test.ts`.
-- To change how files map to routes, edit [`react/routes.ts`](react/routes.ts) and run `bun test tests/routes.test.ts`.
+- For `.rustjx.config` parsing, edit [`cli/src/config.rs`](cli/src/config.rs).
+- For file-based routing, edit [`cli/src/build.rs`](cli/src/build.rs).
+
+Run the CLI tests from the engine repository root.
+
+```sh
+cargo test --locked --manifest-path cli/Cargo.toml
+```
 
 For changes to the React code, exercise the affected behavior in a RustJX application. Install the local CLI with `cargo install --locked --path cli`, then run `cargo rustjx build` from the application directory. Rebuild the application's Rust binary to embed the new bundles. Include the steps you used to verify the change in your pull request.
 
