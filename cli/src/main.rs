@@ -72,7 +72,7 @@ fn main() -> ExitCode {
         [cmd, args @ ..] if cmd == "esbuild" => packages::esbuild()
             .and_then(|bin| run(Command::new(bin).args(args)).map_err(Into::into)),
         [cmd] if cmd == "dev" => dev(),
-        _ => Err(error(HELP)),
+        _ => Err(error(format!("unrecognized arguments\n{HELP}"))),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
