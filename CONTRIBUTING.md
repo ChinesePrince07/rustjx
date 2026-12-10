@@ -13,6 +13,13 @@ cargo test --locked --no-default-features --features boa
 
 The Rust server, renderer and revalidation API live in `src/`. The native builder lives in `cli/src/`. The client router and page cache live in `react/`. The Rust checks run directly from this checkout. With Bun installed, run the client router regression tests with `bun test tests`.
 
+### First changes
+
+Run these focused tests from the engine repository root.
+
+- To change how the React build reads `.rustjx.config`, edit [`react/config.ts`](react/config.ts) and run `bun test tests/config.test.ts`.
+- To change how files map to routes, edit [`react/routes.ts`](react/routes.ts) and run `bun test tests/routes.test.ts`.
+
 For changes to the React code, exercise the affected behavior in a RustJX application. Install the local CLI with `cargo install --locked --path cli`, then run `cargo rustjx build` from the application directory. Rebuild the application's Rust binary to embed the new bundles. Include the steps you used to verify the change in your pull request.
 
 ## Report a bug or propose a change
