@@ -41,9 +41,19 @@ struct Channel {
 #[derive(Clone)]
 pub struct Revalidator(Arc<Channel>);
 
+/// A path rejected by [`Revalidator::revalidate_path`].
 #[derive(Debug, thiserror::Error)]
 #[error("expected a local pathname without query or fragment")]
-pub struct InvalidRevalidationPath;
+pub struct InvalidRevalidationPath {
+    path: String,
+}
+
+impl InvalidRevalidationPath {
+    /// The input that was rejected, exactly as passed to `revalidate_path`.
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+}
 
 #[derive(Serialize)]
 pub(crate) struct PageStamp {
@@ -99,7 +109,9 @@ impl Revalidator {
             || path.contains(['?', '#', '\\'])
             || path.parse::<PathAndQuery>().is_err()
         {
-            return Err(InvalidRevalidationPath);
+            return Err(InvalidRevalidationPath {
+                path: path.to_owned(),
+            });
         }
         let is_pattern = path
             .split('/')
@@ -296,6 +308,29 @@ mod tests {
         assert!(first.keys.contains(&pattern) && other.keys.contains(&pattern));
         assert!(changes.try_recv().unwrap().token.is_none());
         assert_ne!(cache.stamp("/blog/first", "/blog/{slug}").cursor, initial);
-        assert!(cache.revalidate_path("https://example.com").is_err());
+    }
+
+    #[test]
+    fn invalid_paths_are_returned_without_publishing_changes() {
+        let cache = Revalidator::new();
+        let (initial, mut changes) = cache.subscribe();
+        for input in [
+            "https://example.com",
+            "//host",
+            "/blog?draft",
+            "/blog#main",
+            "/bad path",
+            "/bad\\path",
+        ] {
+            let path = input.to_owned();
+            let error = cache.revalidate_path(&path).unwrap_err();
+            drop(path);
+            assert_eq!(error.path(), input);
+        }
+        assert!(matches!(
+            changes.try_recv(),
+            Err(broadcast::error::TryRecvError::Empty)
+        ));
+        assert_eq!(cache.stamp("/blog/first", "/blog/{slug}").cursor, initial);
     }
 }
