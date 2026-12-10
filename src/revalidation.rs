@@ -3,6 +3,7 @@ use std::{
     borrow::Cow,
     collections::hash_map::RandomState,
     convert::Infallible,
+    fmt,
     hash::{BuildHasher, Hash, Hasher},
     sync::{Arc, Mutex},
 };
@@ -42,7 +43,7 @@ struct Channel {
 pub struct Revalidator(Arc<Channel>);
 
 /// A path rejected by [`Revalidator::revalidate_path`].
-#[derive(Debug, thiserror::Error)]
+#[derive(thiserror::Error)]
 #[error("expected a local pathname without query or fragment")]
 pub struct InvalidRevalidationPath {
     path: String,
@@ -52,6 +53,13 @@ impl InvalidRevalidationPath {
     /// The input that was rejected, exactly as passed to `revalidate_path`.
     pub fn path(&self) -> &str {
         &self.path
+    }
+}
+
+impl fmt::Debug for InvalidRevalidationPath {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // Rejected input can include sensitive query strings or credentials.
+        f.write_str("InvalidRevalidationPath")
     }
 }
 
@@ -332,5 +340,17 @@ mod tests {
             Err(broadcast::error::TryRecvError::Empty)
         ));
         assert_eq!(cache.stamp("/blog/first", "/blog/{slug}").cursor, initial);
+    }
+
+    #[test]
+    fn invalid_path_formats_do_not_print_the_input() {
+        let input = "/blog?token=synthetic-test-value";
+        let error = Revalidator::new().revalidate_path(input).unwrap_err();
+        assert_eq!(error.path(), input);
+        assert_eq!(
+            error.to_string(),
+            "expected a local pathname without query or fragment"
+        );
+        assert_eq!(format!("{error:?}"), "InvalidRevalidationPath");
     }
 }
