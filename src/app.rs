@@ -809,7 +809,7 @@ impl Page {
                     let script = &site.0.client_assets.script;
                     let stylesheet = &site.0.client_assets.stylesheet;
                     result.map(|page| (status, Html(format!(
-                        r#"<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">{head}<link rel="stylesheet" href="{mount}{stylesheet}"></head><body><div id="root">{}</div><script type="application/json" id="props">{}</script><script defer src="{mount}{script}"></script></body></html>"#,
+                        r#"<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="generator" content="RustJX">{head}<link rel="stylesheet" href="{mount}{stylesheet}"></head><body><div id="root">{}</div><script type="application/json" id="props">{}</script><script defer src="{mount}{script}"></script></body></html>"#,
                         page.html, page.props_json
                     ))).into_response()).map_err(server_error)
                 }

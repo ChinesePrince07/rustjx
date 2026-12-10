@@ -71,7 +71,11 @@ async fn static_documents_bypass_loaders_and_keep_dynamic_routes_and_navigation(
         .unwrap();
     assert_eq!(doc.headers()[header::VARY], "Accept");
     let bytes = to_bytes(doc.into_body(), 8192).await.unwrap();
-    assert!(std::str::from_utf8(&bytes).unwrap().contains("built 0"));
+    let html = std::str::from_utf8(&bytes).unwrap();
+    assert!(html.contains("built 0"));
+    let (_, after_head_open) = html.split_once("<head>").unwrap();
+    let (document_head, _) = after_head_open.split_once("</head>").unwrap();
+    assert!(document_head.contains(r#"<meta name="generator" content="RustJX">"#));
     let head = router
         .clone()
         .oneshot(Request::head("/docs").body(Body::empty()).unwrap())
